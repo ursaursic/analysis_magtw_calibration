@@ -1,0 +1,5 @@
+filepath : '/Volumes/ursic/Projects/extract_material_properties/calibration_magnetic_tweezers/1_analyses/calibration_files_overview.csv'
+
+save_extended_dfs : '/Volumes/ursic/Projects/extract_material_properties/calibration_magnetic_tweezers/1_analyses/measurements_extended_info/'
+
+save_results : '/Volumes/ursic/Projects/extract_material_properties/calibration_magnetic_tweezers/3_output/'
