@@ -128,26 +128,19 @@ def distance_from_tip(tip_outline: np.ndarray, track: pd.DataFrame) -> np.ndarra
     return distances
         
 
-def filter_beads(beads_um, mask, pixel_size):
+def filter_beads(df, mask):
+    df.dropna(subset=['POSITION_X', 'POSITION_Y'], inplace=True)
+    # bead positions from TrackMate (µm)
+    beads_um = df[['POSITION_X', 'POSITION_Y']].to_numpy()
+    pixel_size = df['pixel_size'].values[0]  # µm/pixel
+
     # convert µm -> pixel coordinates
     beads_px = (beads_um / pixel_size).astype(int)
+    df['keep'] = df.index.isin(df.index[mask[beads_px[:, 1], beads_px[:, 0]] == 0])
+    df = df[df['keep']]
+    return df
 
-    # keep only beads inside image bounds
-    valid = (
-        (beads_px[:, 0] >= 0) & (beads_px[:, 0] < mask.shape[1]) &
-        (beads_px[:, 1] >= 0) & (beads_px[:, 1] < mask.shape[0])
-    )
 
-    beads_px = beads_px[valid]
-    beads_um_valid = beads_um[valid]
-
-    # check which beads land on mask
-    mask_values = mask[beads_px[:, 1], beads_px[:, 0]]  # y first, then x
-
-    # keep beads that fall on background (mask==0)
-    keep = mask_values == 0
-
-    return beads_um_valid[keep]
 
 def filter_tracks(df_voltage: pd.DataFrame, min_length: int) -> pd.DataFrame:
     df_filtered = pd.DataFrame()
