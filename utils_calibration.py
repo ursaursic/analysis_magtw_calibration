@@ -97,17 +97,19 @@ def add_velocity_to_df(df: pd.DataFrame, dt) -> pd.DataFrame:
         vx = [np.nan]
         vy = [np.nan]
         v_magnitude = [np.nan]
+        v_to_magnet = [np.nan]
         for t in range(1, len(track)):
             vx.append((track["POSITION_X"].values[t]-track["POSITION_X"].values[t-1])/(dt*(track["FRAME"].values[t]-track["FRAME"].values[t-1])))
 
             vy.append((track["POSITION_Y"].values[t]-track["POSITION_Y"].values[t-1])/(dt*(track["FRAME"].values[t]-track["FRAME"].values[t-1])))
 
             v_magnitude.append(np.sqrt(vx[-1]**2+vy[-1]**2))
+            v_to_magnet.append(-(track['DISTANCE [um]'].values[t]-track['DISTANCE [um]'].values[t-1])/(dt*(track["FRAME"].values[t]-track["FRAME"].values[t-1])))
 
             
         df.loc[df["TRACK_ID"]==particle, "vx"] = vx
         df.loc[df["TRACK_ID"]==particle, "vy"] = vy
-        df.loc[df["TRACK_ID"]==particle, "VELOCITY MAGNITUDE [um/s]"] = v_magnitude
+        df.loc[df["TRACK_ID"]==particle, "VELOCITY MAGNITUDE [um/s]"] = v_to_magnet
     return df
 
 
@@ -146,6 +148,8 @@ def filter_tracks(df_voltage: pd.DataFrame, min_length: int) -> pd.DataFrame:
     df_filtered = pd.DataFrame()
 
     for track, df_track in df_voltage.groupby('TRACK_ID'):
+        if df_track['VELOCITY MAGNITUDE [um/s]'].mean() < 0:
+            continue
 
         idx_cut_f = df_track['FORCE [pN]'].idxmax()
         idx_cut_d = df_track['DISTANCE [um]'].idxmin()
@@ -164,8 +168,9 @@ def filter_tracks(df_voltage: pd.DataFrame, min_length: int) -> pd.DataFrame:
 
 
 
-def double_exp(x, a1, k1, a2, k2):
-    return a1*np.exp(-k1*x)+a2*np.exp(-k2*x)
+def double_exp(x, a1, k1, a2, k2, b):
+    # return a1*np.exp(-k1*x)+a2*np.exp(-k2*x) + b
+    return a1*(np.exp(-k1*x)) + b
 
 
 def single_exp(x, a1, k1):
