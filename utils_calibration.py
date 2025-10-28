@@ -41,7 +41,7 @@ def xml_to_df(trackmate_file: str) -> pd.DataFrame:
 
 def find_tip(filepath_tip: str, threshold_tip: int, save_img_to_path: str) -> list:
     img = cv2.imread(filepath_tip, cv2.IMREAD_UNCHANGED)
-    blurred_img = cv2.GaussianBlur(img, (5, 5), 0)
+    blurred_img = cv2.GaussianBlur(img, (0, 0), sigmaX=15)
     tip_mask = blurred_img < threshold_tip
     tip_mask = np.array(tip_mask.astype(int))
     tip_outline = np.array([[0, 0]])
@@ -82,8 +82,9 @@ def add_velocity_to_df(df: pd.DataFrame, dt) -> pd.DataFrame:
     '''
     df['vx'] = np.nan
     df['vy'] = np.nan
-    df = df.sort_values(by='FRAME')
     particles = df["TRACK_ID"].unique()
+
+    df = df.sort_values(by=['FRAME', 'TRACK_ID'])
     
     for particle in particles:
         track = df.loc[df["TRACK_ID"]==particle]
@@ -98,18 +99,21 @@ def add_velocity_to_df(df: pd.DataFrame, dt) -> pd.DataFrame:
         vy = [np.nan]
         v_magnitude = [np.nan]
         v_to_magnet = [np.nan]
+        window_size = 5 # rolling average over distances to smoothen velocity
         for t in range(1, len(track)):
             vx.append((track["POSITION_X"].values[t]-track["POSITION_X"].values[t-1])/(dt*(track["FRAME"].values[t]-track["FRAME"].values[t-1])))
 
             vy.append((track["POSITION_Y"].values[t]-track["POSITION_Y"].values[t-1])/(dt*(track["FRAME"].values[t]-track["FRAME"].values[t-1])))
 
-            v_magnitude.append(np.sqrt(vx[-1]**2+vy[-1]**2))
+            # v_magnitude.append(np.sqrt(vx[-1]**2+vy[-1]**2))
+
             v_to_magnet.append(-(track['DISTANCE [um]'].values[t]-track['DISTANCE [um]'].values[t-1])/(dt*(track["FRAME"].values[t]-track["FRAME"].values[t-1])))
 
+        smooth_v = pd.DataFrame(v_to_magnet).rolling(window=window_size, center=True, min_periods=1).mean()
             
         df.loc[df["TRACK_ID"]==particle, "vx"] = vx
         df.loc[df["TRACK_ID"]==particle, "vy"] = vy
-        df.loc[df["TRACK_ID"]==particle, "VELOCITY MAGNITUDE [um/s]"] = v_to_magnet
+        df.loc[df["TRACK_ID"]==particle, "VELOCITY MAGNITUDE [um/s]"] = smooth_v.values.flatten()
     return df
 
 
@@ -169,10 +173,9 @@ def filter_tracks(df_voltage: pd.DataFrame, min_length: int) -> pd.DataFrame:
 
 
 def double_exp(x, a1, k1, a2, k2, b):
-    # return a1*np.exp(-k1*x)+a2*np.exp(-k2*x) + b
-    return a1*(np.exp(-k1*x)) + b
+    return a1*np.exp(-k1*x)+a2*np.exp(-k2*x) + b
 
 
-def single_exp(x, a1, k1):
-    return a1*(np.exp(-x/k1))
+def single_exp(x, a1, k1, b):
+    return a1*(np.exp(-x/k1)) + b
 
